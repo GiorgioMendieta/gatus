@@ -3,10 +3,13 @@ package ui
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"html/template"
+	"os"
 
 	"github.com/TwiN/gatus/v5/storage"
 	static "github.com/TwiN/gatus/v5/web"
+	"github.com/TwiN/logr"
 )
 
 const (
@@ -46,6 +49,7 @@ type Config struct {
 	Favicon                 Favicon  `yaml:"favicon,omitempty"`                // Favourite icon to display in web browser tab or address bar
 	Buttons                 []Button `yaml:"buttons,omitempty"`                // Buttons to display below the header
 	CustomCSS               string   `yaml:"custom-css,omitempty"`             // Custom CSS to include in the page
+	CustomCSSFile           string   `yaml:"custom-css-file,omitempty"`        // Path to a file containing custom CSS
 	DarkMode                *bool    `yaml:"dark-mode,omitempty"`              // DarkMode is a flag to enable dark mode by default
 	DefaultSortBy           string   `yaml:"default-sort-by,omitempty"`        // DefaultSortBy is the default sort option ('name', 'group', 'health')
 	DefaultFilterBy         string   `yaml:"default-filter-by,omitempty"`      // DefaultFilterBy is the default filter option ('none', 'failing', 'unstable')
@@ -132,6 +136,19 @@ func (cfg *Config) ValidateAndSetDefaults() error {
 	}
 	if len(cfg.CustomCSS) == 0 {
 		cfg.CustomCSS = defaultCustomCSS
+	}
+	if len(cfg.CustomCSSFile) > 0 {
+		customCSS, err := os.ReadFile(cfg.CustomCSSFile)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				logr.Infof("[config.ui.ValidateAndSetDefaults] Custom CSS file %q not found; ignoring it", cfg.CustomCSSFile)
+			} else {
+				return fmt.Errorf("failed to read custom CSS file %q: %w", cfg.CustomCSSFile, err)
+			}
+		} else {
+			cfg.CustomCSS = string(customCSS)
+			logr.Infof("[config.ui.ValidateAndSetDefaults] Loaded custom CSS from file %q", cfg.CustomCSSFile)
+		}
 	}
 	if cfg.DarkMode == nil {
 		cfg.DarkMode = &defaultDarkMode

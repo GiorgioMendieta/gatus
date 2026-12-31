@@ -2,6 +2,8 @@ package ui
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 )
@@ -130,6 +132,40 @@ func TestConfig_ValidateAndSetDefaults(t *testing.T) {
 			t.Errorf("expected LoginSubtitle to use default, got %s", cfg.LoginSubtitle)
 		}
 	})
+}
+
+func TestConfig_ValidateAndSetDefaults_CustomCSSFile(t *testing.T) {
+	dir := t.TempDir()
+	cssPath := filepath.Join(dir, "custom.css")
+	const css = "body { color: red; }\n"
+	if err := os.WriteFile(cssPath, []byte(css), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &Config{
+		CustomCSS:     "body { color: blue; }",
+		CustomCSSFile: cssPath,
+	}
+	if err := cfg.ValidateAndSetDefaults(); err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if cfg.CustomCSS != css {
+		t.Errorf("expected custom CSS from file %q, got %q", css, cfg.CustomCSS)
+	}
+}
+
+func TestConfig_ValidateAndSetDefaults_CustomCSSFileNotFound(t *testing.T) {
+	const inlineCSS = "body { color: blue; }"
+	cfg := &Config{
+		CustomCSS:     inlineCSS,
+		CustomCSSFile: filepath.Join(t.TempDir(), "missing.css"),
+	}
+	if err := cfg.ValidateAndSetDefaults(); err != nil {
+		t.Fatalf("expected missing CSS file to be ignored, got %v", err)
+	}
+	if cfg.CustomCSS != inlineCSS {
+		t.Errorf("expected inline CSS to be preserved, got %q", cfg.CustomCSS)
+	}
 }
 
 func TestButton_Validate(t *testing.T) {
