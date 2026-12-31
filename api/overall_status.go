@@ -1,6 +1,8 @@
 package api
 
 import (
+	"encoding/json"
+
 	"github.com/TwiN/gatus/v5/config"
 	"github.com/TwiN/gatus/v5/config/endpoint"
 	"github.com/TwiN/gatus/v5/config/suite"
@@ -15,6 +17,7 @@ const (
 	overallStatusPartialOutage = "partial-outage"
 	overallStatusMajorOutage   = "major-outage"
 	overallStatusUnknown       = "unknown"
+	overallStatusCacheKey      = "overall-status"
 )
 
 type overallStatusResponse struct {
@@ -24,6 +27,11 @@ type overallStatusResponse struct {
 // OverallStatus returns the health of all configured endpoints and suites.
 func OverallStatus(cfg *config.Config) fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		if value, exists := cache.Get(overallStatusCacheKey); exists {
+			c.Set("Content-Type", "application/json")
+			return c.Status(fiber.StatusOK).Send(value.([]byte))
+		}
+
 		endpointStatuses, err := store.Get().GetAllEndpointStatuses(paging.NewEndpointStatusParams().WithResults(1, 1))
 		if err != nil {
 			logr.Errorf("[api.OverallStatus] Failed to retrieve endpoint statuses: %s", err.Error())
@@ -49,9 +57,16 @@ func OverallStatus(cfg *config.Config) fiber.Handler {
 			}
 		}
 
-		return c.Status(fiber.StatusOK).JSON(overallStatusResponse{
+		data, err := json.Marshal(overallStatusResponse{
 			Status: calculateOverallStatus(endpointStatuses, suiteStatuses),
 		})
+		if err != nil {
+			logr.Errorf("[api.OverallStatus] Unable to marshal overall status: %s", err.Error())
+			return c.Status(fiber.StatusInternalServerError).SendString("unable to marshal overall status")
+		}
+		cache.SetWithTTL(overallStatusCacheKey, data, cacheTTL)
+		c.Set("Content-Type", "application/json")
+		return c.Status(fiber.StatusOK).Send(data)
 	}
 }
 

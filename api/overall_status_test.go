@@ -89,6 +89,10 @@ func TestCalculateOverallStatus(t *testing.T) {
 }
 
 func TestOverallStatusEndpoint(t *testing.T) {
+	cache.Delete(overallStatusCacheKey)
+	t.Cleanup(func() {
+		cache.Delete(overallStatusCacheKey)
+	})
 	defer store.Get().Clear()
 	cfg := &config.Config{
 		Metrics: true,
@@ -102,20 +106,39 @@ func TestOverallStatusEndpoint(t *testing.T) {
 	}
 	watchdog.UpdateEndpointStatus(cfg.Endpoints[0], &endpoint.Result{Success: true, Timestamp: time.Now()})
 
-	response, err := New(cfg).Router().Test(httptest.NewRequest(http.MethodGet, "/api/v1/overall-status", http.NoBody))
+	router := New(cfg).Router()
+	response, err := router.Test(httptest.NewRequest(http.MethodGet, "/api/v1/overall-status", http.NoBody))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
+		response.Body.Close()
 		t.Fatalf("GET /api/v1/overall-status returned %d, want %d", response.StatusCode, http.StatusOK)
 	}
 
 	var body overallStatusResponse
 	if err := json.NewDecoder(response.Body).Decode(&body); err != nil {
+		response.Body.Close()
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if body.Status != overallStatusOperational {
+		t.Errorf("overall status = %q, want %q", body.Status, overallStatusOperational)
+	}
+
+	watchdog.UpdateEndpointStatus(cfg.Endpoints[0], &endpoint.Result{Success: false, Timestamp: time.Now()})
+	cachedResponse, err := router.Test(httptest.NewRequest(http.MethodGet, "/api/v1/overall-status", http.NoBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cachedResponse.Body.Close()
+	if cachedResponse.StatusCode != http.StatusOK {
+		t.Fatalf("GET /api/v1/overall-status returned %d, want %d", cachedResponse.StatusCode, http.StatusOK)
+	}
+	if err := json.NewDecoder(cachedResponse.Body).Decode(&body); err != nil {
 		t.Fatal(err)
 	}
 	if body.Status != overallStatusOperational {
-		t.Errorf("overall status = %q, want %q", body.Status, overallStatusOperational)
+		t.Errorf("cached overall status = %q, want %q", body.Status, overallStatusOperational)
 	}
 }
