@@ -1,4 +1,30 @@
 <template>
+  <div
+    v-if="statusPresentation"
+    role="status"
+    aria-live="polite"
+    class="announcement-container mb-6"
+  >
+    <div
+      :class="[
+        'rounded-md border p-3 transition-all duration-200 hover:shadow-sm',
+        getTypeClasses(statusPresentation.type).background
+      ]"
+    >
+      <div class="flex items-center gap-3">
+        <component
+          :is="getTypeIcon(statusPresentation.type)"
+          :class="['w-5 h-5 flex-shrink-0', getTypeClasses(statusPresentation.type).iconColor]"
+        />
+        <p
+          :class="['text-sm leading-relaxed', getTypeClasses(statusPresentation.type).text]"
+        >
+          {{ statusPresentation.message }}
+        </p>
+      </div>
+    </div>
+  </div>
+
   <div v-if="announcements && announcements.length" class="announcement-container mb-6">
     <div 
       :class="[
@@ -138,6 +164,11 @@ const props = defineProps({
   announcements: {
     type: Array,
     default: () => []
+  },
+  status: {
+    type: String,
+    default: null,
+    validator: (value) => value === null || ['operational', 'partial-outage', 'major-outage'].includes(value)
   }
 })
 
@@ -153,42 +184,61 @@ const toggleCollapsed = () => {
 const typeConfigs = {
   outage: {
     icon: XCircle,
-    background: 'bg-red-50 border-gray-200 dark:bg-red-900/50 dark:border-gray-600',
+    background: 'bg-red-50 border-red-700 dark:bg-red-900/50 dark:border-red-300',
     border: 'border-red-500',
     iconColor: 'text-red-600 dark:text-red-400',
     text: 'text-red-700 dark:text-red-300'
   },
   warning: {
     icon: AlertTriangle,
-    background: 'bg-yellow-50 border-gray-200 dark:bg-yellow-900/50 dark:border-gray-600',
+    background: 'bg-yellow-50 border-yellow-700 dark:bg-yellow-900/50 dark:border-yellow-300',
     border: 'border-yellow-500',
     iconColor: 'text-yellow-600 dark:text-yellow-400',
     text: 'text-yellow-700 dark:text-yellow-300'
   },
   information: {
     icon: Info,
-    background: 'bg-blue-50 border-gray-200 dark:bg-blue-900/50 dark:border-gray-600',
+    background: 'bg-blue-50 border-blue-700 dark:bg-blue-900/50 dark:border-blue-300',
     border: 'border-blue-500',
     iconColor: 'text-blue-600 dark:text-blue-400',
     text: 'text-blue-700 dark:text-blue-300'
   },
   operational: {
     icon: CheckCircle,
-    background: 'bg-green-50 border-gray-200 dark:bg-green-900/50 dark:border-gray-600',
+    background: 'bg-green-50 border-green-700 dark:bg-green-900/50 dark:border-green-300',
     border: 'border-green-500',
     iconColor: 'text-green-600 dark:text-green-400',
     text: 'text-green-700 dark:text-green-300'
   },
   none: {
     icon: Circle,
-    background: 'bg-gray-50 border-gray-200 dark:bg-gray-800/50 dark:border-gray-600',
+    background: 'bg-gray-50 border-gray-700 dark:bg-gray-800/50 dark:border-gray-300',
     border: 'border-gray-500',
     iconColor: 'text-gray-600 dark:text-gray-400',
     text: 'text-gray-700 dark:text-gray-300'
   }
 }
 
+const statusConfigs = {
+  operational: {
+    type: 'operational',
+    message: 'All systems operational'
+  },
+  'partial-outage': {
+    type: 'warning',
+    message: 'Partial Outage'
+  },
+  'major-outage': {
+    type: 'outage',
+    message: 'Major Outage'
+  }
+}
+
 // Computed properties
+const statusPresentation = computed(() => {
+  return statusConfigs[props.status] || null
+})
+
 const mostRecentAnnouncement = computed(() => {
   return props.announcements && props.announcements.length > 0 ? props.announcements[0] : null
 })

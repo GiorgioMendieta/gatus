@@ -2,6 +2,7 @@
   <div class="dashboard-container bg-background">
     <div class="container mx-auto px-4 py-8 max-w-7xl">
       <div class="mb-6">
+        <AnnouncementBanner :status="overallStatus" />
         <div class="flex items-center justify-between mb-6">
           <div>
             <h1 class="text-4xl font-bold tracking-tight">{{ dashboardHeading }}</h1>
@@ -213,6 +214,7 @@ const emit = defineEmits(['showTooltip'])
 
 const endpointStatuses = ref([])
 const suiteStatuses = ref([])
+const overallStatus = ref(null)
 const loading = ref(false)
 const currentPage = ref(1)
 const itemsPerPage = 96
@@ -432,23 +434,23 @@ const fetchData = async () => {
   }
   try {
     // Fetch endpoints
+    let endpointData = endpointStatuses.value
     const endpointResponse = await fetch(`/api/v1/endpoints/statuses?page=1&pageSize=${resultPageSize}`, {
       credentials: 'include'
     })
     if (endpointResponse.status === 200) {
-      const data = await endpointResponse.json()
-      endpointStatuses.value = data
+      endpointData = await endpointResponse.json()
     } else {
       console.error('[Home][fetchData] Error fetching endpoints:', await endpointResponse.text())
     }
     
     // Fetch suites
+    let suiteData = suiteStatuses.value
     const suiteResponse = await fetch(`/api/v1/suites/statuses?page=1&pageSize=${resultPageSize}`, {
       credentials: 'include'
     })
     if (suiteResponse.status === 200) {
-      const suiteData = await suiteResponse.json()
-      suiteStatuses.value = suiteData || []
+      suiteData = (await suiteResponse.json()) || []
     } else {
       console.error('[Home][fetchData] Error fetching suites:', await suiteResponse.text())
       // Ensure suiteStatuses stays as empty array instead of becoming null/undefined
@@ -456,6 +458,23 @@ const fetchData = async () => {
         suiteStatuses.value = []
       }
     }
+
+    // Fetch overall status
+    let overallStatusData = overallStatus.value
+    const overallStatusResponse = await fetch('/api/v1/overall-status', {
+      credentials: 'include'
+    })
+    if (overallStatusResponse.status === 200) {
+      const statusData = await overallStatusResponse.json()
+      overallStatusData = statusData.status
+    } else {
+      console.error('[Home][fetchData] Error fetching overall status:', await overallStatusResponse.text())
+    }
+
+    // These get refreshed on fetch
+    endpointStatuses.value = endpointData
+    suiteStatuses.value = suiteData
+    overallStatus.value = overallStatusData
   } catch (error) {
     console.error('[Home][fetchData] Error:', error)
   } finally {
@@ -466,8 +485,6 @@ const fetchData = async () => {
 }
 
 const refreshData = () => {
-  endpointStatuses.value = [];
-  suiteStatuses.value = [];
   fetchData()
 }
 
